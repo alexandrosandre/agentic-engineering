@@ -7,7 +7,7 @@ Agents (and a few deliberately agent-free workflows) triggered by GitHub Actions
 | Unit | Trigger | Agent? | What it does |
 | --- | --- | --- | --- |
 | [cicd-sheriff](cicd-sheriff/) | Weekday cron, manual, PRs touching it | Yes, strongest model | Keeps the README's CI badges green: diagnoses red `master` runs, prepares a fix PR through `autoreview`, hands it to a human to merge |
-| [issue-triage](issue-triage/) | `issues: opened` | Yes, fast model | Labels, assigns and files every new issue; optionally hands it to the unattended issue agent |
+| [issue-triage](issue-triage/) | `issues: opened` | Yes, fast model | Labels every new issue and files it on its project board; optionally hands it to the unattended issue agent |
 | [public-api-docs](public-api-docs/) | PRs touching the public API | Yes, mid-tier model | Updates the OpenAPI spec and its version inside the PR that changed the API |
 | [issues-in-progress](issues-in-progress/) | PR opened or edited | No | Moves the issues a PR declares to "In progress" on the board |
 | [stale](stale/) | Daily cron | No | Marks and closes inactive issues and PRs |

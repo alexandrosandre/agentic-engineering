@@ -7,7 +7,7 @@ The small programs the skills, routines and CI agents rely on. Each one exists b
 | [transcripts](transcripts/) | Locate agent session transcripts; extract only what the user typed | `contextual-review`, `dream`, `snippets` |
 | [rule-bench](rule-bench/) | Replay real prompts under rule variants, blind-judge the answers, test the difference | `dream` (before a rule about what the agent answers lands) |
 | [web-reader](web-reader/) | MCP server returning the full text of a public page or PDF, in chunks, public addresses only | `state-of-the-art-research`'s web-researcher subagent |
-| [github-rest](github-rest/) | PR operations over REST with `gh`-shaped output, working in cloud sessions where GraphQL is blocked | `create-pr`, `autoreview`, `ship-it`, `lgtm`, the issues-in-progress workflow |
+| [github-rest](github-rest/) | PR operations over REST with `gh`-shaped output, working in cloud sessions where GraphQL is blocked; a bounded wait for a PR's checks; review text as a person sees it | `create-pr`, `autoreview`, `ship-it`, `lgtm`, `yolo`, the issues-in-progress workflow |
 | [test-runner](test-runner/) | Run the checks CI would run, for only what the branch changed | `test`, `contextual-review` |
 | [cloud-agent-boot](cloud-agent-boot/) | Cloud agent install command that exits in under a second when no dependency file changed | Every cloud agent session |
 | [editor-hooks](editor-hooks/) | After-response hook that commits and pushes whatever a cloud session left behind | Every cloud agent session |

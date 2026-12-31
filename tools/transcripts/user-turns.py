@@ -212,8 +212,7 @@ def main() -> None:
     sessions: list[tuple[str, Path]] = []
     for d in ft._find_ide_transcript_dirs(substrings):
         sessions.extend(("ide", p) for p in ft._list_jsonl_files_ide(d))
-    for d in ft._find_claude_project_dirs(substrings):
-        sessions.extend(("claude", p) for p in ft._list_jsonl_files_claude(d))
+    sessions.extend(("claude", p) for p in ft._find_claude_sessions(substrings))
 
     turns = collect_turns(sessions, since, until)
     if args.out_dir:

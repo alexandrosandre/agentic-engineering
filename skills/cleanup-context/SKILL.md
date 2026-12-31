@@ -28,6 +28,8 @@ Read `docs/handbook/WRITING_FOR_AI_AGENTS.md` first — it owns the criteria (fe
 
   It scans the newest local session transcripts and prints, per skill, invocation and session counts, plus how often each `AGENTS.md`/handbook file was opened with the Read tool or attached by the harness itself (the usual route for per-service rules); shell reads are not counted. Treat the counts as a low-confidence signal: they cover only this machine's local sessions — cloud/background runs and teammates' usage are invisible to it. A skill loading in a third of sessions is always-on in practice — its body is a first-class trim target; one never loading is a description problem or a deletion candidate (deletion is the user's call).
 
+- **What it costs in real sessions:** each model call in a session transcript records its token usage. Read from it the tokens a session and a subagent start with, and the share of all cost spent writing and re-reading them, and weigh a trim by that share.
+
 ## 2. Classify candidates
 
 Sweep every file on the surface for the handbook's failure classes, weighted by load frequency — a byte in the root file is worth ~10 in a cold per-service file:
@@ -54,6 +56,7 @@ Sweep every file on the surface for the handbook's failure classes, weighted by 
 - Re-read every edited file end-to-end: no rule may end up homeless — each deleted block was moved somewhere loaded-when-relevant or deliberately erased.
 - Grep for dangling references: routing-table rows ↔ files, shims present for any new `AGENTS.md`, skill cross-references resolve, no pointer to a section that no longer exists.
 - Report before/after bytes (and ~tokens) per file.
+- A pass that rewrites rules, not only moves them, is a major rewrite: test it on the models your agents run, per the handbook's "Deleting is maintenance" bullet, before it merges.
 
 ## Closing
 

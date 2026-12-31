@@ -20,12 +20,14 @@ INFRA_LINT="iac-lint"
 echo "🔍 Testing workflow started..."
 
 echo "📡 Refreshing origin/master..."
-git fetch --quiet origin master || {
+# The full ref, because a tag named origin/master would win over the short name.
+MASTER=refs/remotes/origin/master
+git fetch --quiet --no-tags origin +refs/heads/master:refs/remotes/origin/master || {
     echo "❌ Failed to fetch origin/master; cannot determine branch-authored changes"
     exit 1
 }
 
-ALL_MODIFIED_FILES=$(git diff --name-only origin/master...HEAD || true)
+ALL_MODIFIED_FILES=$(git diff --name-only "$MASTER"...HEAD || true)
 
 echo "📋 Detecting modified Python packages..."
 MODIFIED_FILES=$(echo "$ALL_MODIFIED_FILES" | grep "\.py$" || true)

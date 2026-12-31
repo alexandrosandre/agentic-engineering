@@ -15,7 +15,7 @@ persisted, so the prompts never show up later as user turns in the transcripts `
 SPEC is JSON::
 
     {
-      "ref": "origin/master",
+      "ref": "refs/remotes/origin/master",
       "model": "claude-opus-5-5",
       "judge_model": "claude-opus-5-5",
       "max_turns": 60,

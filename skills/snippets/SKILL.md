@@ -48,18 +48,17 @@ Runs on the Friday–Sunday before a boundary report the closing cycle early; th
 
 ### Step 2 — Harvest GitHub
 
-Resolve the runner once: `LOGIN=$(gh api user --jq .login)`. Then run the search facets from [references/gh-queries.md](references/gh-queries.md) over the DONE window: merged PRs, closed-unmerged PRs, still-open PRs created in the window (reported "(en curso)"), issues created, issues closed, issues commented, and PRs reviewed. Critical: `gh api search/issues` **must** use `-X GET` (with `-f` alone the request becomes a POST and the endpoint 404s). Always project `number`, `title`, and `labels` — labels drive categorization. Reviewed-PR candidates must be confirmed by review `submitted_at` date (no review-date qualifier exists in GitHub search; see the reference). Closed issues must pass the "Closed issue ≠ done" verification in the same reference before being reported as fixed — a closed issue may have been discarded, answered, or fixed in a later period.
+Resolve the runner once: `LOGIN=$(gh api user --jq .login)`. Then run the search facets from [references/gh-queries.md](references/gh-queries.md) over the DONE window: merged PRs, closed-unmerged PRs, still-open PRs created in the window (reported "(en curso)"), issues created, issues closed, issues commented, and PRs reviewed. `gh api search/issues` needs `-X GET`: with `-f` alone the request becomes a POST and the endpoint 404s. Always project `number`, `title`, and `labels` — labels drive categorization. Reviewed-PR candidates must be confirmed by review `submitted_at` date (no review-date qualifier exists in GitHub search; see the reference). Closed issues must pass the "Closed issue ≠ done" verification in the same reference before being reported as fixed — a closed issue may have been discarded, answered, or fixed in a later period. Where the team runs an unattended issue agent, its PRs that the runner reviewed are the runner's own work: harvest them, and the issues the runner assigned it, with the "Work delegated to the issue agent" facet in the same reference.
 
 ### Step 3 — Harvest agent sessions
 
 List the runner's coding-agent sessions over the DONE window: through the agent host's session index where it has one (list sessions including archived ones, keep those whose last activity falls inside the window), else through the transcript locator, from the repo root:
 
 ```bash
-python3 tools/transcripts/find-transcripts.py --list \
-  --since <DONE-start> --until <DONE-end> --workspace-substring <repo>
+python3 tools/transcripts/find-transcripts.py --list --since <DONE-start> --until <DONE-end>
 ```
 
-Its TSV columns are last-activity, source (the harness), project slug, path, title. Then:
+It lists the sessions of projects named after this repository's main checkout (`--help` describes the filter), from every coding agent whose transcripts it reads. Its TSV columns are last-activity, source (the harness), project slug, path, title. Then:
 
 - Sessions linked to a PR (or whose branch resolves via `gh pr list --head <branch> --state all --json number`) whose PR appears in Step 2's results are already covered — use their titles only to enrich the bullet. If the linked PR is NOT in Step 2's results (e.g. a still-open PR created before the window), the session is in-window work on it: report it "(en curso)" instead of dropping it.
 - The rest is **chat-only work** — visible nowhere else, so it must be reported. Summarize from the session title; read the session's first events only when the title is too vague to write a one-liner. If transcript reads would require an approval prompt (scheduled runs), classify by title alone. Exclude the in-flight run itself and any session that is a snippets run — the report never reports its own generation.
@@ -108,6 +107,8 @@ For Spanish, load the `spanish-copy` skill first (Spain-Spanish register rules).
 ### Step 8 — Render and deliver
 
 Render the template below. Top-level sections always appear, even empty; Coding subsections only when non-empty. Project subsections come from bracket prefixes found in the work, not from a hardcoded list. "Bugs/Cleanups" becomes "Bugs/Cleanups (⭐ Sheriff!)" only when `Sheriff`-labeled issues/PRs assigned to the runner exist in the window (the on-call sheriffing skills always label **and self-assign** what they create).
+
+When the runner delegated anything to the issue agent in the window, the first line under `## 📚 Done` says how much went through it, with the counts from that facet (e.g. "🤖 Vía Alice: <N> issues delegados, <N> PRs suyos revisados, <N> mergeados"), so the team sees how much of the period's output it carried.
 
 Use real markdown structure, not a flat text block: `##` for the two top-level sections, `###` for their subsections (Coding, Support, Product, ...), `**bold**` for the Coding sub-subsections (project names, Enhancements, Bugs/Cleanups, DevOps, AgentOps), and a blank line between every bullet so the report is scannable, not dense.
 

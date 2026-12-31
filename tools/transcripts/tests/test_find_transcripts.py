@@ -5,6 +5,9 @@ review-time bugs surfaced: schema-aware role detection, IDE agent
 envelope unwrapping, and the blank-message budget bug.
 """
 import json
+import os
+import subprocess
+import sys
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
@@ -197,3 +200,136 @@ def test_session_title_untitled_when_no_substantive_message(tmp_path):
         _ide_user_entry("<user-input>/help</user-input>"),
     ])
     assert ft._session_title(path) == "(untitled)"
+
+
+# ---------- _find_claude_sessions ----------
+
+
+def _make_session(projects_dir: Path, slug: str, name: str, mtime: int) -> Path:
+    """Create an empty session file under ``projects_dir/slug`` with the given mtime."""
+    path = projects_dir / slug / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.touch()
+    os.utime(path, (mtime, mtime))
+    return path
+
+
+def test_claude_sessions_read_config_dir_and_home(tmp_path, monkeypatch):
+    """Goal: sessions under $CLAUDE_CONFIG_DIR and under ~/.claude are both found."""
+    home = tmp_path / "home"
+    config_dir = tmp_path / "profile"
+    old = _make_session(home / ".claude" / "projects", "-repo-old", "a.jsonl", 100)
+    new = _make_session(config_dir / "projects", "-repo-new", "b.jsonl", 100)
+    monkeypatch.setattr(Path, "home", lambda: home)
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(config_dir))
+
+    assert set(ft._find_claude_sessions({"repo"})) == {old.resolve(), new.resolve()}
+
+
+def test_claude_sessions_without_config_dir_read_home(tmp_path, monkeypatch):
+    """Goal: with CLAUDE_CONFIG_DIR unset, ~/.claude/projects is the source."""
+    home = tmp_path / "home"
+    session = _make_session(home / ".claude" / "projects", "-repo", "a.jsonl", 100)
+    monkeypatch.setattr(Path, "home", lambda: home)
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+
+    assert ft._find_claude_sessions({"repo"}) == [session.resolve()]
+
+
+def test_claude_sessions_copied_across_roots_keep_newest(tmp_path, monkeypatch):
+    """Goal: a session resumed under another config dir is listed once, as its newest copy."""
+    home = tmp_path / "home"
+    config_dir = tmp_path / "profile"
+    _make_session(home / ".claude" / "projects", "-repo", "s.jsonl", 100)
+    newest = _make_session(config_dir / "projects", "-repo", "s.jsonl", 200)
+    monkeypatch.setattr(Path, "home", lambda: home)
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(config_dir))
+
+    assert ft._find_claude_sessions({"repo"}) == [newest.resolve()]
+
+
+def test_name_matches_bounded_name_only_as_whole_segment():
+    """Goal: the list-mode default "-shop-" matches shop checkouts and worktrees, not "workshop"."""
+    substrings = {"-shop-"}
+    assert ft._name_matches("-Users-x-git-shop", substrings)
+    assert ft._name_matches("-Users-x-git-shop--claude-worktrees-foo", substrings)
+    assert ft._name_matches("Users-x-git-shop-fix-deploy", substrings)
+    assert not ft._name_matches("-Users-x-git-workshop", substrings)
+
+
+# ---------- _main_checkout_name ----------
+
+
+@pytest.fixture(autouse=True)
+def _isolate_git(monkeypatch):
+    """Keep a caller's GIT_* variables (a git hook exports GIT_DIR) out of the test repos."""
+    for variable in [name for name in os.environ if name.startswith("GIT_")]:
+        monkeypatch.delenv(variable)
+
+
+def test_main_checkout_name_from_worktree(tmp_path, monkeypatch):
+    """Goal: run from a worktree, the default list filter is the main checkout's name."""
+    main = tmp_path / "monorepo"
+    main.mkdir()
+    subprocess.run(["git", "init", "-q", str(main)], check=True)
+    subprocess.run(["git", "-C", str(main), "-c", "commit.gpgsign=false", "commit", "-q",
+                    "--allow-empty", "-m", "init"],
+                   check=True, env=os.environ | {
+                       "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+                       "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
+    worktree = tmp_path / "worktrees" / "some-branch"
+    subprocess.run(["git", "-C", str(main), "worktree", "add", "-q", str(worktree)], check=True)
+    monkeypatch.chdir(worktree)
+
+    assert ft._main_checkout_name() == "monorepo"
+
+
+@pytest.mark.parametrize("bare_path", ["shop/.bare", "shop.git"])
+def test_main_checkout_name_bare_layouts(bare_path, tmp_path, monkeypatch):
+    """Goal: a bare repo in <checkout>/.bare or at <name>.git names the checkout, not the dir."""
+    bare_dir = tmp_path / bare_path
+    subprocess.run(["git", "init", "-q", "--bare", str(bare_dir)], check=True)
+    # An explicit GIT_DIR, as a worktree's .git file gives, works under safe.bareRepository.
+    monkeypatch.setenv("GIT_DIR", str(bare_dir))
+
+    assert ft._main_checkout_name() == "shop"
+
+
+# ---------- --list filter ----------
+
+
+def test_list_default_and_empty_filter(tmp_path, monkeypatch, capsys):
+    """Goal: --list defaults to the checkout name as a whole segment; '' lists every project."""
+    home = tmp_path / "home"
+    for slug in ("-x-shop", "-x-shop--claude-worktrees-fix", "-x-workshop"):
+        (home / ".claude" / "projects" / slug).mkdir(parents=True)
+        _write_jsonl(home / ".claude" / "projects" / slug, "s.jsonl", [_claude_user_entry("work")])
+    checkout = tmp_path / "shop"
+    subprocess.run(["git", "init", "-q", str(checkout)], check=True)
+    monkeypatch.setattr(Path, "home", lambda: home)
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    monkeypatch.chdir(checkout)
+
+    monkeypatch.setattr(sys, "argv", ["find-transcripts.py", "--list"])
+    ft.main()
+    default_rows = capsys.readouterr().out.splitlines()
+    monkeypatch.setattr(sys, "argv", ["find-transcripts.py", "--list", "--workspace-substring", ""])
+    ft.main()
+    all_rows = capsys.readouterr().out.splitlines()
+
+    assert sorted(row.split("\t")[2] for row in default_rows) == [
+        "-x-shop", "-x-shop--claude-worktrees-fix"]
+    assert sorted(row.split("\t")[2] for row in all_rows) == [
+        "-x-shop", "-x-shop--claude-worktrees-fix", "-x-workshop"]
+
+
+def test_list_outside_a_repository_covers_every_project(tmp_path, monkeypatch):
+    """Goal: with no repository to name the default filter, --list lists every project instead of
+    failing."""
+    listed = []
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    monkeypatch.setattr(ft.sys, "argv", ["find-transcripts.py", "--list"])
+    monkeypatch.setattr(ft, "_list_sessions", lambda substrings, *_: listed.append(substrings))
+    ft.main()
+    assert listed == [{""}]

@@ -51,7 +51,7 @@ jobs:
             <body>${{ github.event.issue.body }}</body>
 
             Actions you may take (only these):
-            - Labels/assignees: `gh issue edit <number> --add-label "label1,label2" --add-assignee "<user>"`
+            - Labels: `gh issue edit <number> --add-label "label1,label2"`
             - Projects: `gh project item-add` + `gh project item-edit`
 
             Required labels (choose exactly one of each):
@@ -60,15 +60,11 @@ jobs:
             - Priority (optional): P0, P1, P2 only if clearly justified.
             - If Support project rules apply, also add the Support label.
             - Do not remove existing labels. Use only labels from the list below.
-            - Never apply `skip-alice` or `Sheriff` and never assign `alice-bot`: people set
-              `skip-alice`, the on-call sweeps that open `Sheriff` issues own them, and
-              `alice-bot` is assigned by people or by a fixed step after you.
+            - Never apply `skip-alice` or `Sheriff`: people set `skip-alice`, and the on-call
+              sweeps that open `Sheriff` issues own them.
 
-            Assignees (apply in order; Support overrides scope):
-            - Support override: If Support project rules apply or Support label is present,
-              assign <support-owner>.
-            - Otherwise assign the <scope-owner> of the Scope label you applied.
-            - Fallback: Issue author.
+            Never add or remove assignees: people assign issues, and a fixed step after you
+            assigns `alice-bot`.
 
             Projects (use `gh project view` -> `item-add` -> `item-edit`):
             - Resolve project + Status field IDs via:

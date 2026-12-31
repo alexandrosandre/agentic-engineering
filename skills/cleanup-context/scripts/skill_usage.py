@@ -3,7 +3,8 @@
 
 Usage: python3 skill_usage.py [session_limit] [repo_name]
 
-Prints, over the newest N session files of every project dir whose slug names the repository:
+Prints, over the newest N sessions of every project dir whose slug names the repository (a session
+copied into both config dirs counts once):
 - Skill tool invocations per skill (total calls / sessions containing one).
 - Slash commands the user typed.
 - AGENTS.md / handbook / design-doc files opened with the Read tool or attached by Claude Code
@@ -16,6 +17,7 @@ practically always-on (their bodies are trim targets); never-loaded skills have 
 problem or are deletion candidates.
 """
 import collections
+import fileinput
 import glob
 import json
 import os
@@ -25,30 +27,43 @@ import time
 
 SESSION_LIMIT = int(sys.argv[1]) if len(sys.argv) > 1 else 100
 REPO_NAME = sys.argv[2] if len(sys.argv) > 2 else os.path.basename(os.getcwd())
-# Claude Code's transcript store: one folder per project, named after the checkout path with '/',
-# '.' and '_' replaced by '-', holding one JSONL file per session.
-PROJECTS_ROOT = os.path.expanduser('~/.claude/projects')
+# Claude Code's transcript store: a projects/ folder in its config dir, with one folder per
+# project, named after the checkout path with every character other than a letter or digit
+# replaced by '-', holding one JSONL file per session. An install that sets CLAUDE_CONFIG_DIR
+# keeps its sessions there, and a machine can run installs with and without it, so both roots are
+# read.
+CONFIG_DIRS = [os.environ['CLAUDE_CONFIG_DIR']] if os.environ.get('CLAUDE_CONFIG_DIR') else []
+CONFIG_DIRS.append('~/.claude')
+PROJECTS_ROOTS = list(dict.fromkeys(
+    os.path.realpath(os.path.join(os.path.expanduser(d), 'projects')) for d in CONFIG_DIRS))
 
 
 def is_repo_project(slug):
     """A project slug encodes the checkout path, so a checkout of the repository ends in
     '-<repo>' (the main checkout) or contains '-<repo>-' (a checkout named <repo>-<name>, or a
     worktree under a '<repo>_worktrees' or '<repo>-worktrees' directory)."""
-    name = REPO_NAME.replace('_', '-').replace('.', '-')
+    name = re.sub(r'[^A-Za-z0-9]', '-', REPO_NAME)
     return slug.endswith(f'-{name}') or f'-{name}-' in slug
 
 
-files = []
-for d in glob.glob(os.path.join(PROJECTS_ROOT, '*')):
-    if is_repo_project(os.path.basename(d)):
-        files += glob.glob(os.path.join(d, '*.jsonl'))
-files = [f for f in files if re.match(r'^[0-9a-f-]{36}\.jsonl$', os.path.basename(f))]
-files.sort(key=os.path.getmtime, reverse=True)
-sessions = files[:SESSION_LIMIT]
+# A session resumed under the other config dir has a copy in each root, under the same session-id
+# file name: its copies make one session.
+copies_by_session = collections.defaultdict(list)
+for root in PROJECTS_ROOTS:
+    for d in glob.glob(os.path.join(root, '*')):
+        if not is_repo_project(os.path.basename(d)):
+            continue
+        for path in glob.glob(os.path.join(d, '*.jsonl')):
+            if re.match(r'^[0-9a-f-]{36}\.jsonl$', os.path.basename(path)):
+                copies_by_session[os.path.basename(path)].append(path)
+last_activity = {session: max(map(os.path.getmtime, copies))
+                 for session, copies in copies_by_session.items()}
+all_sessions = sorted(copies_by_session, key=last_activity.get, reverse=True)
+sessions = all_sessions[:SESSION_LIMIT]
 if not sessions:
-    sys.exit(f'no {REPO_NAME} session files under {PROJECTS_ROOT}')
-print(f'session files found: {len(files)}, analyzing newest: {len(sessions)}')
-print(f'oldest analyzed session: {time.ctime(os.path.getmtime(sessions[-1]))}')
+    sys.exit(f'no {REPO_NAME} session files under {" or ".join(PROJECTS_ROOTS)}')
+print(f'sessions found: {len(all_sessions)}, analyzing newest: {len(sessions)}')
+print(f'oldest analyzed session: {time.ctime(last_activity[sessions[-1]])}')
 
 skill_calls = collections.Counter()
 skill_sessions = collections.Counter()
@@ -62,8 +77,8 @@ CONTEXT_FILE = re.compile(r'(AGENTS\.md|docs/handbook/|docs/design/)')
 REPO = re.escape(REPO_NAME)
 WORKTREE = re.compile(rf'^.*?/(?:{REPO}[_-]worktrees/[^/]+|\.[a-z]+/worktrees/[^/]+)/(.+)$')
 CHECKOUT = re.compile(rf'^.*?/(?:{REPO}|{REPO}-[^/]+)/(.+)$')
-# A resumed or forked session's file repeats the history it was copied from; each event keeps
-# its uuid, so an event already seen in a newer file is not counted again.
+# A resumed or forked session's file, in either config dir, repeats the history it was copied
+# from; each event keeps its uuid, so an event is counted in the first session read that has it.
 seen_events = set()
 
 
@@ -84,10 +99,10 @@ def attached_files(attachment):
 
 
 contributing_sessions = 0
-for f in sessions:
+for session in sessions:
     per_skill, per_cmd, per_read = set(), set(), set()
     contributed = False
-    with open(f, errors='replace') as fh:
+    with fileinput.input(copies_by_session[session], errors='replace') as fh:
         for line in fh:
             try:
                 rec = json.loads(line)
@@ -137,7 +152,7 @@ for s, n in skill_calls.most_common():
 print('\n=== Slash commands typed by user (calls / sessions) ===')
 for s, n in cmd_calls.most_common():
     print(f'{n:4d}  {cmd_sessions[s]:3d}  {s}')
-# Files that add no new event (empty transcripts, originals of resumed sessions) are left out.
+# Sessions that add no new event (empty transcripts, originals of resumed sessions) are left out.
 print(f'\n=== Context files opened with Read or attached by Claude Code '
       f'(sessions of {contributing_sessions}) ===')
 for p, n in read_sessions.most_common(40):

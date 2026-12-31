@@ -26,4 +26,5 @@ It is also an example of a principle that runs through this repository: when a s
 
 - A fine-grained token as the `PROJECT_BOARD_TOKEN` secret (organization Projects read and write; this repository's Issues and Pull requests read). GitHub's workflow token cannot edit organization boards.
 - Repository variable `PROJECT_BOARD_NUMBER`.
+- `issues_in_progress.py` installed next to `rest.py` and `utils.py`, both from [`tools/github-rest/`](../../tools/github-rest/).
 - The status names in the script (`In progress`, `Done`) set to your board's.

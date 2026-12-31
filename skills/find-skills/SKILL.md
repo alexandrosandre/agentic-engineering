@@ -240,27 +240,26 @@ gh api repos/<owner>/<repo>/contents/<skill-dir>/SKILL.md --jq .content \
 
 For multi-file skills, inspect the public GitHub tree first, then copy the needed files under `.agents/skills/<skill>/`. Do not use airskills tooling for repo-local installs.
 
-### Step 5: Adapt Agent-specific Skills
+### Step 5: Adapt an Installed Skill to This Repository
 
-When a skill was written for one particular coding agent (its catalog, its instructions or its folder layout name that agent), adapt it to the agent you run in after installation:
+Every coding agent your team uses may load the skills folder, so an installed skill must work in all of them:
 
-1. **File paths**: Replace the original agent's config paths (its skills folder, its settings file) with your agent's equivalents
-2. **Tool names**: Replace agent-specific tool names (shell, read, write, edit tools) with your agent's equivalents or generic instructions
-3. **Config format**: Convert agent-specific instruction files into a `SKILL.md`. Persistent project conventions belong in the appropriate `AGENTS.md` (hierarchically per folder).
-4. **Permission model**: Remove permission blocks (allowed-tool lists, permission settings) your agent does not honor
-5. **Slash commands**: Replace built-in slash commands of the original agent with your agent's equivalent actions, or remove them
+1. **File paths**: Point the skill's own paths at your skills folder.
+2. **Harness specifics**: Where the body depends on one harness's tool or slash command, say what the others do instead.
+3. **Permission model**: Remove the skill's permission blocks (`allowed-tools`, `permissions`), which would pre-approve tools in an agent that honors them.
+4. **Config format**: Convert agent-specific instruction files into a `SKILL.md`. Persistent project conventions belong in the appropriate `AGENTS.md` (hierarchically per folder).
 
 ## Largest Skill Repositories by Marketplace (Reference)
 
 For quick reference, these are among the largest skill sources. **The skill is not limited to these**—search with `npx skills find` first, then airskills.ai and public GitHub if needed.
 
-Skills installed via `npx skills` land in the skills folder. Airskills results are installed only when they resolve to public GitHub sources that can be inspected and copied into the skills folder. Skills written for one specific agent require adaptation per Step 5 above.
+Skills installed via `npx skills` land in the skills folder. Airskills results are installed only when they resolve to public GitHub sources that can be inspected and copied into the skills folder. Installed skills are adapted per Step 5 above.
 
 Repos fall into install categories:
 
 - **npx / skills.sh** — `npx skills add <owner/repo>@<skill-name>` (or `npx skills add <owner/repo>` for all skills). Indexed on skills.sh.
 - **airskills.ai catalog** — search public platform metadata, then install only from public GitHub sources by copying into the skills folder. Not on skills.sh.
-- **Manual-inspection** — not compatible with either CLI. Browse on GitHub, adapt (Step 5), copy into `.agents/skills/<name>/SKILL.md` or your agent's rules folder.
+- **Manual-inspection** — not compatible with either CLI. Browse on GitHub, adapt it (Step 5), copy into `.agents/skills/<name>/SKILL.md`.
 
 ### npx / skills.sh repos (`npx skills add`)
 
@@ -309,8 +308,8 @@ These repos contain valuable prompts, rules, or reference material but do **not*
 
 1. Browse the repo (`gh repo view <owner/repo> --web` or `gh api repos/<owner/repo>/contents/<path>`)
 2. Find the relevant prompt/rule/skill file
-3. Adapt the content for your agent (per Step 5)
-4. Copy it into `.agents/skills/<name>/SKILL.md` or your agent's rules folder
+3. Adapt the content (Step 5)
+4. Copy it into `.agents/skills/<name>/SKILL.md`
 
 - [Piebald-AI/claude-code-system-prompts](https://github.com/Piebald-AI/claude-code-system-prompts) — A coding agent's system prompts (~5.8k ★): agent prompts, tool descriptions, sub-agent prompts, built-in skills, system reminders; updated per release. Useful as reference for prompt engineering, understanding agent architecture, or extracting specific prompt patterns. **Requires adaptation**
 

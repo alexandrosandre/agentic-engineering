@@ -68,7 +68,7 @@ Each step can run alone, or a shortcut runs the chain. The shortcuts differ in r
 | --- | --- | --- |
 | `/ship-it` | local code review → commit/push → `/create-pr` → `/autoreview` → `/contextual-review` (its fixes reviewed again) | No |
 | `/ship-it-lite` | local code review → commit/push → `/create-pr` → `/autoreview` | No |
-| `/lgtm` | resumes from wherever the branch is → `/autoreview` → fixes clear, consequential findings, dismisses nits and theoretical edge cases | Yes, unless a fix or a conflict resolution changed production behavior beyond what the PR already says, or someone else pushed; then it asks for a fresh `/lgtm` |
+| `/lgtm` | resumes from wherever the branch is → `/autoreview` → fixes clear, consequential findings, one already on the default branch included when the PR's goal still fails the same way, dismisses nits and theoretical edge cases | Yes, unless a fix or a conflict resolution changed production behavior beyond what the PR already says, or someone else pushed; then it asks for a fresh `/lgtm` |
 | `/yolo` | commit/push → `/create-pr` → immediate squash-merge, no review, no CI wait | Yes |
 
 The shortcuts that review do it locally first, before the review bots see the change, so the fixes land in the commit the bots review and a bot round is not spent finding them. The local pass runs at the bots' own effort level, from a subagent so it reviews in a fresh context (run inline in a long session it skips most of its passes), and triages on the same bar `/autoreview` uses: real bugs and rule violations get fixed, nits come back to the developer. Pick by trust: `/ship-it` for substantial sessions, `/ship-it-lite` for low-risk work you will merge yourself, `/lgtm` when you looked at the result and approve it as a tech lead would, `/yolo` only for trivial changes you fully understand.
@@ -77,19 +77,19 @@ The unattended issue agent runs the same pipeline with extra steps (an independe
 
 ### Leaving the agent alone
 
-- **`/afk`** (alias `/siesta`): the agent keeps the session moving while you are away, design to plan to code to the non-merging pipeline, resolving the forks it would have asked about through an evidence-grounded decision ledger you ratify when you return. It never merges.
+- **`/afk`** (alias `/siesta`): the agent keeps the session moving while you are away, design to plan to code to the non-merging pipeline, resolving the forks it would have asked about through an evidence-grounded decision ledger you ratify when you return. It merges only on your go once you are back.
 - **`/afk-teleport`** (alias `/siesta-teleport`): the same, moved first into a cloud session so the run survives your laptop closing.
 - **`/prototype`**: something to try rather than something to merge. One round of questions while you are there, then the agent decides, builds and stops at a draft PR (the review bots stay off) with separate product and technical decision ledgers to walk through together.
 
 ### Opening the PR
 
-`/create-pr` merges the default branch and opens a draft PR with a scoped title, a description and the linked issues, or refreshes an open PR's title and description in place. The description opens with one sentence naming what the reviewer should judge (`To judge: whether this is the right contract, not whether the wording is good`) and is structured as **What**, **Why**, **Risk**, **Decisions to check**, **Out of scope**. Whom to notify is the author's call: agents never address the description to anyone.
+`/create-pr` merges the default branch and opens a draft PR with a scoped title, a description and the linked issues, or refreshes an open PR's title and description in place. The description is written for two readers, in this order: a teammate who does not read code, who decides whether the team wants the change, whether its risks are acceptable and what must happen after merging; and the code reviewers, who need the implementation and the evidence. The first gets a short opening in plain words, in GitHub's colored alert boxes (what changes and how it works, why, your decisions, side effects) and checklists a person can tick (before merge, after merge, checked, not checked). The second gets a collapsed block with the implementation, the verification and what is out of scope. Whom to notify is the author's call: agents never address the description to anyone.
 
 For intent mismatches the diff-only bots cannot catch, `/contextual-review` reviews the diff against the session transcripts; `/ship-it` includes it.
 
 ### Babysitting the PR
 
-`/autoreview` polls CI, fixes failures caused by the branch, and triages every review comment, human and bot, into fix, skip or leave open, until checks are green and every item has a disposition. It batches fixes per head commit so the bots are not restarted per comment, reviews each batch locally before pushing it, and merges the default branch only when it must (at start, on a conflict, or once for a failure the newer base may have fixed), since every push restarts every bot. On the unattended agent's PRs it stops after five fix rounds and hands over what remains.
+`/autoreview` polls CI, fixes failures caused by the branch, and triages every review comment, human and bot, into fix, skip or leave open, until checks are green and every item has a disposition. It waits with one command, which stops instead of calling the PR green when the PR's CI never registered for its latest commit, and which gives a review bot a few minutes after CI: a review that failed or is still running then is listed in the report and does not hold the loop. It batches fixes per head commit so the bots are not restarted per comment, reviews each batch locally before pushing it, and merges the default branch only when it must (at start, on a conflict, or once for a failure the newer base may have fixed), since every push restarts every bot. On the unattended agent's PRs it stops after five fix rounds and hands over what remains.
 
 ### Rules and memories
 

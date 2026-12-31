@@ -15,7 +15,7 @@ Counts show how big a pattern is; only the text shows what the pattern is. Read 
 
 Fill this section in for your product; the rest of the skill holds as written. It names, for each source, where it lives and how an agent reads it read-only:
 
-- **Conversations** with the product's AI features: the tables that hold conversations, messages, their text parts and their authors, and the votes with their explanations. Agents read them through a read-only database login that cannot see credential tables or columns, so on user and organization tables they name their columns instead of `select *`. Where the database port is out of reach (a cloud sandbox that allows only HTTPS), a small read-only session reader runs the same SELECTs over HTTPS and prints one conversation in order, with votes and tool calls, from its link.
+- **Conversations** with the product's AI features: the tables that hold conversations, messages, their text parts and their authors, and the votes with their explanations. Agents read them through a read-only database login that cannot see credential tables or columns, so on user and organization tables they name their columns instead of `select *`. Where the database port is out of reach (a cloud sandbox that allows only HTTPS), a small read-only session reader runs the same SELECTs over HTTPS and prints one conversation in order, with votes and tool calls, from its link; a result too large to read whole comes back cut, and the reader says so with how to page its rows.
 - **Web app behavior** (events, screens, drop-off, session replays): the product analytics tool, queried with a read-only API key the agent reads from the secret store into a variable and never prints.
 
 ## Whose sessions count

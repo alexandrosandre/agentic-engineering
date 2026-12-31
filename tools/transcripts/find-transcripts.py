@@ -2,9 +2,10 @@
 """Locate agent session transcripts for a given workspace.
 
 Used by ``/contextual-review`` Phase 1 to populate ``TRANSCRIPT_PATHS``, by ``/snippets``
-in list mode, and through its helpers by ``user-turns.py`` (the ``/dream`` rule-learning pass). Detects whether we are running in an IDE agent or a Claude Code
+in list mode, and through its helpers by ``user-turns.py`` (the ``/dream`` rule-learning pass).
+Detects whether we are running in an IDE agent or a Claude Code
 environment by looking for a project directory matching the workspace name
-under ``<ide-agent-home>/projects`` and ``~/.claude/projects`` respectively.
+under ``<ide-agent-home>/projects`` and the Claude Code projects roots respectively.
 
 Output: one absolute path per line on stdout, oldest-first (chronological
 reading order). Empty stdout if no non-trivial transcripts are found. Exit
@@ -14,7 +15,10 @@ Layouts handled:
 
 - IDE agent:  ``<ide-agent-home>/projects/<slug>/<transcripts-dir>/<session-id>/<session-id>.jsonl``
   (sample values; see the TODO block below)
-- Claude Code: ``~/.claude/projects/<slug>/<session-uuid>.jsonl``
+- Claude Code: ``<config dir>/projects/<slug>/<session-uuid>.jsonl``, where the config dir
+  is ``$CLAUDE_CONFIG_DIR`` when set, and ``~/.claude`` as well: a machine can run Claude Code
+  installs with and without that variable. A session resumed under another config dir leaves
+  a copy in each root, so only the most recently written copy of each slug/uuid is kept.
 
 Filtering:
 
@@ -29,20 +33,21 @@ paths for one workspace, print one TSV row per non-trivial session across every
 matching project — ``last-activity  source  project-slug  path  title`` — where
 title is the first substantive user message. ``--since``/``--until`` bound the
 last-activity date (inclusive, GitHub-style ``A..B`` semantics) and
-``--workspace-substring`` filters project slugs. No session/size caps apply.
+``--workspace-substring`` filters project slugs; it defaults to the name of the current
+repository's main checkout as a whole dash-separated segment, so a worktree whose path does not
+contain that name as a segment needs an explicit substring. No session/size caps apply.
 """
 import argparse
 import json
+import os
 import re
+import subprocess
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
 MAX_SESSIONS = 10
 MAX_TOTAL_BYTES = 1_000_000
-
-# Where Claude Code keeps its per-project session transcripts.
-CLAUDE_HOME = Path.home() / ".claude"
 
 # ---- TODO: the IDE agent's transcript format. ----
 # The team also used an IDE-based agent. The values below are neutral samples, not any real
@@ -84,24 +89,34 @@ def _find_ide_transcript_dirs(workspace_substrings: set[str]) -> list[Path]:
     return matches
 
 
-def _find_claude_project_dirs(workspace_substrings: set[str]) -> list[Path]:
-    base = CLAUDE_HOME / "projects"
-    if not base.is_dir():
-        return []
-    return [d for d in base.iterdir()
-            if d.is_dir() and _name_matches(d.name, workspace_substrings)]
+def _find_claude_sessions(workspace_substrings: set[str]) -> list[Path]:
+    config_dir = os.environ.get("CLAUDE_CONFIG_DIR")
+    config_dirs = [Path(config_dir).expanduser()] if config_dir else []
+    config_dirs.append(Path.home() / ".claude")
+    newest_by_session: dict[tuple[str, str], Path] = {}
+    for config_dir_path in config_dirs:
+        root = (config_dir_path / "projects").resolve()
+        if not root.is_dir():
+            continue
+        for project_dir in root.iterdir():
+            if not project_dir.is_dir() or not _name_matches(project_dir.name,
+                                                             workspace_substrings):
+                continue
+            for path in project_dir.glob("*.jsonl"):
+                key = (project_dir.name, path.name)
+                kept = newest_by_session.get(key)
+                if kept is None or path.stat().st_mtime > kept.stat().st_mtime:
+                    newest_by_session[key] = path
+    return list(newest_by_session.values())
 
 
 def _name_matches(dir_name: str, workspace_substrings: set[str]) -> bool:
-    return any(substring in dir_name for substring in workspace_substrings)
+    # Dashes around the name let a substring like "-shop-" match "shop" only as a whole segment.
+    return any(substring in f"-{dir_name}-" for substring in workspace_substrings)
 
 
 def _list_jsonl_files_ide(transcripts_dir: Path) -> list[Path]:
     return [p for p in transcripts_dir.glob("*/*.jsonl") if "subagents" not in p.parts]
-
-
-def _list_jsonl_files_claude(project_dir: Path) -> list[Path]:
-    return [p for p in project_dir.glob("*.jsonl") if p.is_file()]
 
 
 def _extract_user_text(entry: dict) -> str:
@@ -199,8 +214,7 @@ def _list_sessions(workspace_substrings: set[str], since: str | None, until: str
     candidates: list[tuple[str, Path]] = []
     for d in _find_ide_transcript_dirs(workspace_substrings):
         candidates.extend(("ide", p) for p in _list_jsonl_files_ide(d))
-    for d in _find_claude_project_dirs(workspace_substrings):
-        candidates.extend(("claude", p) for p in _list_jsonl_files_claude(d))
+    candidates.extend(("claude", p) for p in _find_claude_sessions(workspace_substrings))
 
     since_ts = datetime.fromisoformat(since).timestamp() if since else None
     until_ts = (datetime.fromisoformat(until) + timedelta(days=1)).timestamp() if until else None
@@ -224,6 +238,26 @@ def _list_sessions(workspace_substrings: set[str], since: str | None, until: str
 
 def _modified_time(path: Path) -> float:
     return path.stat().st_mtime
+
+
+def _slug_forms(name: str) -> set[str]:
+    # Claude Code slugifies project dirs by replacing every character other than a letter or
+    # digit with '-', so a name containing one never appears verbatim in the slug. Match both.
+    return {name, re.sub(r"[^A-Za-z0-9]", "-", name)}
+
+
+def _main_checkout_name() -> str | None:
+    result = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        capture_output=True, text=True, check=False,
+    )
+    if result.returncode != 0:  # Not inside a repository.
+        return None
+    common_dir = Path(result.stdout.strip())
+    # A regular checkout keeps its common dir at <checkout>/.git, a bare one in <checkout>/.bare
+    # or at <name>.git.
+    checkout = common_dir.parent if common_dir.name in (".git", ".bare") else common_dir
+    return checkout.name.removesuffix(".git")
 
 
 def _select_sessions(jsonl_paths: list[Path]) -> list[Path]:
@@ -270,26 +304,30 @@ def main() -> None:
     )
     parser.add_argument(
         "--workspace-substring", default=None,
-        help="List mode: only projects whose slug contains this substring (default: all).",
+        help="List mode: only projects whose slug contains this substring; an empty one lists "
+             "every project (default: the name of the current repository's main checkout, "
+             "as a whole dash-separated slug segment; every project outside a repository).",
     )
     args = parser.parse_args()
 
     if args.list:
-        substrings = {args.workspace_substring} if args.workspace_substring else {""}
+        if args.workspace_substring is not None:
+            substrings = _slug_forms(args.workspace_substring)
+        else:
+            checkout_name = _main_checkout_name()
+            # A whole slug segment, so a checkout named "shop" does not match "workshop".
+            substrings = {f"-{name}-" for name in _slug_forms(checkout_name)} \
+                if checkout_name else {""}
         _list_sessions(substrings, args.since, args.until)
         return
 
     workspace = Path(args.workspace).resolve() if args.workspace else Path.cwd().resolve()
-    # Claude Code slugifies project dirs by replacing '/', '.', and '_' with '-', so a worktree
-    # or branch name containing underscores never appears verbatim in the slug. Match against
-    # both the raw directory name and its '-'-normalized form.
-    workspace_substrings = {workspace.name, re.sub(r"[_./]", "-", workspace.name)}
+    workspace_substrings = _slug_forms(workspace.name)
 
     candidates: list[Path] = []
     for d in _find_ide_transcript_dirs(workspace_substrings):
         candidates.extend(_list_jsonl_files_ide(d))
-    for d in _find_claude_project_dirs(workspace_substrings):
-        candidates.extend(_list_jsonl_files_claude(d))
+    candidates.extend(_find_claude_sessions(workspace_substrings))
 
     if not candidates:
         sys.exit(0)

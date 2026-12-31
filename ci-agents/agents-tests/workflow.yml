@@ -1,17 +1,23 @@
 # Install as .github/workflows/agents-tests.yml. Paths assume the agent tooling lives under
-# tools/ and ci/ of the adopting repository, as in this one.
+# tools/ and ci/ of the adopting repository.
 name: agents-tests
 
 # Tests of the agent tooling: the web reader, rule-bench, the transcript finders, the GitHub REST
 # helper, the CI sheriff's detector, and the scripts of skills that need no service package. One
 # job runs every suite because setting a job up costs about ten times the tests themselves. It
-# runs only on pull requests that change the tested scripts, their tests or the dependencies they
-# install. A push to master would re-test code its pull request already tested.
+# runs only on pull requests that change the tested scripts, their tests, the files they read or
+# the dependencies they install. A push to master would re-test code its pull request already
+# tested.
 on:
   pull_request:
     branches: [master]
     paths:
       - ".github/workflows/agents-tests.yml"
+      # The sheriff's contract test reads its workflow and its skill, and the research skill's
+      # tests read theirs.
+      - ".github/workflows/cicd-sheriff.yml"
+      - "skills/cicd-sheriff/SKILL.md"
+      - "skills/state-of-the-art-research/SKILL.md"
       - "tools/**"
       - "ci/**"
       - "github/**"
@@ -33,13 +39,14 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
-      # Only what the suites import; the rest of the monorepo stays out of the checkout.
+      # Only what the suites import or read; the rest of the monorepo stays out of the checkout.
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            /.github/workflows/
             /skills/
             /tools/
             /ci/

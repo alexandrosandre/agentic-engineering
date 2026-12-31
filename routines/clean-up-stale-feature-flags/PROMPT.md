@@ -6,7 +6,7 @@ The web app uses a **custom, in-repo feature flag system** (no third-party flag 
 
 ### Flag registry
 
-- **Canonical list**: `<flag-registry>.ts` — `<FLAG_LIST>` array of kebab-case string literals. Removing a flag name from this array is a compile-time break for any remaining `isFlagEnabled('…')` call, so the TypeScript compiler is your safety net — but only for **typed** call sites. The hard-coded flag sets below (`<CliFlags>`, `<ServerFlags>`) are plain `Set<string>` injected as `<ApiClientOptions>.isFlagEnabled`, whose signature takes a bare `string` (not the `FeatureFlag` union), so stale names in them compile cleanly. A repo-wide `rg '<flag>' web` pass is therefore required (see Validation).
+- **Canonical list**: `<flag-registry>.ts` — `<FLAG_LIST>` array of kebab-case string literals. Removing a flag name from this array is a compile-time break for any remaining `isFlagEnabled('…')` call, so the TypeScript compiler is your safety net — but only for **typed** call sites. The hard-coded flag sets below (`<CliFlags>`, `<ServerFlags>`) are plain `Set<string>` injected as `<ApiClientOptions>.isFlagEnabled`, whose signature takes a bare `string` (not the `FeatureFlag` union), so stale names in them compile cleanly. A repo-wide `rg '<flag>' web <other-flag-consumers>` pass is therefore required (see Validation).
 
 - **Type**: `type FeatureFlag = (typeof <FLAG_LIST>)[number]` — adding/removing an entry updates the union automatically.
 
@@ -35,6 +35,8 @@ The web app uses a **custom, in-repo feature flag system** (no third-party flag 
 | **Hard-coded flag sets** (untyped `Set<string>`, not caught by tsc) | Fixed sets independent of the defaults, each injected as the API client's `isFlagEnabled`: `<CliFlags>` (in `<cli-package>`), `<ServerFlags>` (in `<server-client-package>`) | `<flag-c>`, `<flag-e>` |
 | **Dev overrides** | a dev-console override (`enableFlag(flag, scope)`) → a local-storage key | `<dev-flag-overrides>` |
 
+The rows above are the web app's. Whatever else tests a flag by its name (a second app, text files with conditional blocks, configuration, SQL) goes in `<other-flag-consumers>`, which the sweeps below read beside `web`.
+
 ### What does NOT exist
 
 - No backend Python flag evaluation — the backend's default account settings hold an empty `'feature_flags'` placeholder, but this is a separate system. Ignore it.
@@ -55,6 +57,7 @@ A flag is a cleanup candidate when **all** of these are true:
 2. It is NOT in the **"Do not cleanup"** section of that file.
 3. It has been in `<global scope>` for at least **<grace period>** (check `git log -p -- <flag-defaults>.ts` for the commit that added it to `<global scope>`).
 4. No per-account scope **disables** it (i.e. no `{ flag: '…', enabled: false }` entry exists for any account ID).
+5. Nothing a person must change by hand tests for it: a search of `<other-flag-consumers>` finds the flag only where this run can edit it. A condition left behind (in SQL already applied to a database, for example) would change what it does once the flag leaves the list, so leave such a flag in place and report it as a candidate with a blocker, naming what has to be removed first.
 
 Flags that are only enabled for specific accounts/hostnames (not `<global scope>`) are NOT candidates — they represent intentional per-customer gating.
 
@@ -74,7 +77,7 @@ Operational toggles are not feature rollouts. The **"Do not cleanup"** comment b
 For each flag being removed:
 
 1. **`<flag-registry>.ts`** — delete the entry and its comment from `<FLAG_LIST>`. Run `pnpm tsc --noEmit` to find all broken **typed** references (`isFlagEnabled('<flag>')` call sites).
-2. **Repo-wide `rg '<flag>' web` sweep (required)** — tsc only sees typed call sites, so grep the whole `web` tree to build the authoritative worklist. This is the only thing that surfaces the untyped hard-coded `Set<string>` flag sets in step 7 and any stray string-literal usage. Work through every hit.
+2. **Repo-wide `rg '<flag>' web <other-flag-consumers>` sweep (required)** — tsc only sees typed call sites, so grep these trees to build the authoritative worklist. This is the only thing that surfaces the untyped hard-coded `Set<string>` flag sets in step 7 and any stray string-literal usage. Work through every hit.
 3. **`<flag-defaults>.ts`** — remove the flag from every scope (`<global scope>`, per-account entries). Delete account-scope entries that become empty arrays.
 4. **Component call sites** — for each `isFlagEnabled('the-flag', …)`:
    - If the flag was globally enabled: **keep the enabled branch, delete the disabled branch** and the conditional.
@@ -84,12 +87,13 @@ For each flag being removed:
 5. **`<ApiClient>.ts`** — same pattern: keep the enabled branch, remove the flag check.
 6. **`<controller>.tsx`** — simplify data-loading conditionals.
 7. **Hard-coded flag sets** — remove the flag from each of `<CliFlags>` (in `<cli-package>`) and `<ServerFlags>` (in `<server-client-package>`) if present. These are plain `Set<string>` injected as the API client's `isFlagEnabled`; tsc will **not** flag stale entries, so rely on the step-2 `rg` sweep.
-8. **Remove unused imports** of `isFlagEnabled` / `isFlagDisabled` from files where all flag checks were removed.
-9. **Remove stale `isFlagDisabled` usage** — `isFlagDisabled` is exported but rarely used; if the flag you're removing was the last user, no action needed on the export itself.
+8. **Every other consumer** in `<other-flag-consumers>` — keep the enabled part, drop the condition and its marker. Tests that name the flag go with it: one that checks the feature with the flag on becomes an ordinary test, and its flag-off twin is deleted.
+9. **Remove unused imports** of `isFlagEnabled` / `isFlagDisabled` from files where all flag checks were removed.
+10. **Remove stale `isFlagDisabled` usage** — `isFlagDisabled` is exported but rarely used; if the flag you're removing was the last user, no action needed on the export itself.
 
 ## Validation
 
-1. **Reference sweep (required)** — for each removed flag, `rg '<flag>' web` returns **zero** matches (outside the removal diff). This is the gate that catches the untyped hard-coded `Set<string>` flag sets and any string-literal usage `pnpm tsc --noEmit` cannot see.
+1. **Reference sweep (required)** — for each removed flag, `rg '<flag>' web <other-flag-consumers>` returns **zero** matches (outside the removal diff). This is the gate that catches the untyped hard-coded `Set<string>` flag sets and any string-literal usage `pnpm tsc --noEmit` cannot see.
 2. `cd web && pnpm tsc --noEmit` — must pass. Catches typed `isFlagEnabled('<flag>')` call sites only; the hard-coded string sets are covered by step 1, not here.
 3. `cd web && pnpm lint` — must pass.
 4. `cd web && pnpm test --run` — must pass.
@@ -100,10 +104,10 @@ For each flag being removed:
 For each PR, include:
 
 - **Flags removed** — list each flag name.
-- **Safety justification** — for each flag: when it was added to `<global scope>` (commit hash + date), whether any per-account scope disables it, and the number of call sites modified.
+- **Safety justification** — for each flag: when it was added to `<global scope>` (commit hash + date), whether any per-account scope disables it, that nothing outside this run's reach names it, and the number of call sites modified.
 - **Files modified** — grouped by flag.
 - **Behavioral parity** — confirm the enabled path is preserved; note any dead code removed from the disabled path.
-- **Verification** — `rg '<flag>' web` sweep (zero remaining references), `pnpm tsc --noEmit`, `pnpm lint`, `pnpm test --run` results.
+- **Verification** — `rg '<flag>' web <other-flag-consumers>` sweep (zero remaining references), `pnpm tsc --noEmit`, `pnpm lint`, `pnpm test --run` results.
 
 ## Anti-patterns to avoid
 

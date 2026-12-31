@@ -17,8 +17,8 @@ Skip code review entirely: no local code review, /autoreview, or /contextual-rev
 ## Steps
 
 1. Commit and push all pending changes on this branch (not only this conversation's).
-2. /create-pr — it opens the PR, or refreshes the title/description in place if one is already open (so a stale, early-opened description is corrected here). Mark the PR ready if it is a draft.
-3. Merge immediately: resolve any open review threads without addressing them (branch protection requires it, and the /yolo invocation is the authority to dismiss them), then `gh pr merge <PR> --squash` (the only allowed merge method; when no required status checks exist, it lands without waiting). No `--admin` — if the merge is still rejected, stop and report.
+2. /create-pr — it opens the PR, or refreshes the title/description in place if one is already open (so a stale, early-opened description is corrected here). Mark the PR ready if it is a draft (`python3 tools/github-rest/rest.py pr-ready <PR>`).
+3. Merge immediately: resolve the open review threads without addressing them (branch protection requires it, and the /yolo invocation is the authority to dismiss them): `python3 tools/github-rest/rest.py threads <PR>` lists every thread, and `python3 tools/github-rest/rest.py resolve-thread <PR> <rootCommentId>` resolves each one whose `isResolved` is false. Then run `python3 tools/github-rest/rest.py pr-merge <PR> <SHA>` with the SHA `git rev-parse HEAD` prints after step 2, which holds /create-pr's merge from master; the pin makes GitHub refuse the merge if anyone else pushed since. It works in cloud sessions too (they refuse `gh pr`) and squash-merges, the only allowed merge method; when no required status checks exist, it lands without waiting. No `--admin` — if the merge is still rejected, stop and report.
 
 Report the PR number and the merge result.
 

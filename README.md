@@ -52,7 +52,7 @@ The pull-request review agent, Bob, lives in a repository of its own too: [bob-r
 
 1. **Rules.** Copy [`rules/AGENTS.md`](rules/AGENTS.md) to your repository root and fill in its Repository Reference (services, commands, credentials, local stack). Put [`rules/WRITING_FOR_AI_AGENTS.md`](rules/WRITING_FOR_AI_AGENTS.md) at `docs/handbook/`, where the rules and skills point. For agents that do not read `AGENTS.md` natively, add the one-line shims described in [`rules/README.md`](rules/README.md). Add a per-directory `AGENTS.md` only where a service has rules of its own.
 2. **Skills.** Link or copy the skill folders you want into your coding agent's skill folder. Start with the pipeline (`create-pr`, `autoreview`, `ship-it`, `lgtm`) and read each skill's README "Wire up" section: most need a script path, a docs folder, or your review bots' check names.
-3. **Subagents and tools.** Add `agents/web-researcher.md` and the web reader from `tools/` if you use the research skill; the transcript tools if you use `contextual-review`, `dream` or `snippets`.
+3. **Subagents and tools.** Add `tools/github-rest/` if you use `yolo`, `autoreview` or anything that runs it (`ship-it`, `ship-it-lite`, `lgtm`, the CI/CD sheriff), and set the names of your review bots and workflows at the top of its `rest.py`. Add `agents/web-researcher.md` and the web reader from `tools/` if you use the research skill; the transcript tools if you use `contextual-review`, `dream` or `snippets`.
 4. **Routines and CI agents.** Schedule what fits your team; each folder's README says what it needs.
 
 Expect to edit: the skills name concrete commands (`gh`, `git`) but leave your scripts, folders and review bots as placeholders.
