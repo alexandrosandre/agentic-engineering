@@ -14,7 +14,7 @@ Weekly automation that removes graduated frontend feature flags whose gated path
 
 ## What it does
 
-Each week it scans the web app's custom in-repo feature-flag system for graduated flags (enabled in the global scope for at least a grace period after release, not in the "Do not cleanup" section, not disabled for any customer account) and removes them, so the enabled code path becomes unconditional. Its safety net is the TypeScript compiler plus a required repo-wide `rg '<flag>' web` sweep: the sweep catches the untyped hard-coded flag sets the compiler cannot see. It validates with `pnpm tsc --noEmit`, `pnpm lint` and `pnpm test --run`, and opens a focused PR through the [`create-pr`](../../skills/create-pr/) skill with the frontend owner as reviewer. It stays silent when nothing changed.
+Each week it scans the web app's custom in-repo feature-flag system for graduated flags (enabled in the global scope for at least a grace period after release, not in the "Do not cleanup" section, not disabled for any customer account) and removes them, so the enabled code path becomes unconditional. Its safety net is the TypeScript compiler plus a required text sweep of the web app and of everything else that names a flag: the sweep catches the untyped hard-coded flag sets the compiler cannot see. It validates with `pnpm tsc --noEmit`, `pnpm lint` and `pnpm test --run`, and opens a focused PR through the [`create-pr`](../../skills/create-pr/) skill with the frontend owner as reviewer. It stays silent when nothing changed.
 
 ## Why
 
@@ -25,7 +25,7 @@ The prompt is long because it embeds the whole map of how flags work in this cod
 Opinions encoded in it:
 
 - The enabled path must survive unchanged: the cleanup is a no-op for every user already seeing the feature.
-- Low confidence means report, not edit: a candidate with blockers is a valid output.
+- Low confidence means report, not edit: a candidate with blockers is a valid output. A flag still named by something the run cannot change is such a blocker.
 - Operational toggles (reserved toggle prefixes, demo and freeze switches) are not rollouts and are never candidates, and the "Do not cleanup" list has one home, the defaults file, read fresh each run.
 
 ## Installing it
@@ -34,4 +34,4 @@ Create a cloud agent automation with a weekly trigger, permission to open PRs an
 
 ## Related files
 
-The routine reads and edits the flag registry, the per-scope defaults and the evaluation helpers of the web app; the prompt names each one with a placeholder (`<flag-registry>`, `<flag-defaults>`, `<flag-helpers>`) to fill in for your codebase.
+The routine reads and edits the flag registry, the per-scope defaults and the evaluation helpers of the web app; the prompt names each one with a placeholder (`<flag-registry>`, `<flag-defaults>`, `<flag-helpers>`) to fill in for your codebase, and `<other-flag-consumers>` for whatever else tests a flag by name; drop that one if nothing does.

@@ -1,6 +1,6 @@
 # Install as .github/workflows/cicd-sheriff.yml. Paths below assume this layout in the adopting
 # repository: ci/check_readme_workflows.py, ci/tests/, skills/cicd-sheriff/,
-# routines/cicd-sheriff/PROMPT.md.
+# routines/cicd-sheriff/PROMPT.md, and tools/github-rest/ for the autoreview skill it runs.
 name: CI/CD Sheriff
 
 on:

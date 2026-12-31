@@ -4,7 +4,7 @@ Two scripts that read the coding agents' own session transcripts, so skills can 
 
 | Script | What it does | Used by |
 | --- | --- | --- |
-| [`find-transcripts.py`](find-transcripts.py) | Locates the session transcripts of a workspace: one path per line, oldest first, trivial sessions dropped, capped at 10 sessions or 1 MB. With `--list`, one TSV row per session across every project (last activity, source, project, path, title), bounded by `--since`/`--until`. | [`contextual-review`](../../skills/contextual-review/) (the sessions behind the branch being reviewed), [`snippets`](../../skills/snippets/) (list mode, for a two-week work report) |
+| [`find-transcripts.py`](find-transcripts.py) | Locates the session transcripts of a workspace: one path per line, oldest first, trivial sessions dropped, capped at 10 sessions or 1 MB. With `--list`, one TSV row per session across projects (last activity, source, project, path, title), bounded by `--since`/`--until` and, by default, to the projects named after the current repository's main checkout; `--workspace-substring` names others, and an empty one lists every project. | [`contextual-review`](../../skills/contextual-review/) (the sessions behind the branch being reviewed), [`snippets`](../../skills/snippets/) (list mode, for a two-week work report) |
 | [`user-turns.py`](user-turns.py) | Extracts only what the user typed over a date window, as Markdown: a heading per session, a bullet per turn, each turn followed by an excerpt of the agent's last words before it (the thing the correction answers). With `--out-dir`, one file per ISO week. | [`dream`](../../skills/dream/)'s rule-learning pass |
 
 ## Why
@@ -20,9 +20,13 @@ Most of what sits under the user role in a transcript is not the user: tool resu
 
 `find-transcripts.py` treats a session as trivial when its first substantive user entries are only meta-commands (`/help`, `/copy`, `/compact`); blank entries do not count toward that inspection window, so ten empty turns cannot hide real work behind them.
 
+The default filter of `--list` matches the checkout's name only as a whole segment of the project's folder name, so a checkout named `shop` finds its own worktrees and not a project called `workshop`.
+
 ## Layouts
 
-The scripts handle two transcript layouts: Claude Code's (`~/.claude/projects/<slug>/<session>.jsonl`, role nested under `message`) and an IDE agent's (one folder deeper under each project, role at the top of each entry, typed input inside an envelope). The IDE agent's directories and markers sit in one block marked `TODO` at the top of `find-transcripts.py`, filled with neutral sample values; map it to your IDE agent's format, and the selection, filtering and rendering logic does not change.
+The scripts handle two transcript layouts: Claude Code's (`<config dir>/projects/<slug>/<session>.jsonl`, role nested under `message`) and an IDE agent's (one folder deeper under each project, role at the top of each entry, typed input inside an envelope). The IDE agent's directories and markers sit in one block marked `TODO` at the top of `find-transcripts.py`, filled with neutral sample values; map it to your IDE agent's format, and the selection, filtering and rendering logic does not change.
+
+Claude Code's config directory is `$CLAUDE_CONFIG_DIR` when set and `~/.claude` otherwise, and one machine can run installs of both kinds, so both are read. A session resumed under the other directory leaves a copy in each; only the most recently written copy counts.
 
 ## Privacy
 
@@ -30,4 +34,4 @@ Transcripts can carry customer data. These scripts only read local files and pri
 
 ## Tests
 
-`tests/` covers role detection across both layouts, envelope unwrapping, the triviality budget, session titles, which entries count as user turns, and rendering. Run with `pytest tools/transcripts`.
+`tests/` covers role detection across both layouts, envelope unwrapping, the triviality budget, session titles, both config directories and their duplicate sessions, the default list filter from a worktree or a bare repository, which entries count as user turns, and rendering. Run with `pytest tools/transcripts`.

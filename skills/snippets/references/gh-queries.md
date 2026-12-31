@@ -24,7 +24,7 @@ SEARCH() { gh api -X GET search/issues -f q="repo:<org>/<repo> $1" \
 | Issues closed | `is:issue author:$LOGIN closed:$A..$B` — also run the `assignee:$LOGIN -author:$LOGIN` variant (see confirmation below) |
 | Issues commented | `is:issue commenter:$LOGIN -author:$LOGIN updated:$A..$B` |
 | PRs still open | `is:pr is:open author:$LOGIN created:$A..$B` — see staleness check below before reporting. Older open PRs (created pre-window) surface via their in-window sessions (Step 3), not this query |
-| PRs reviewed | `is:pr reviewed-by:$LOGIN -author:$LOGIN updated:$A..$B` — candidates only, see below |
+| PRs reviewed | `is:pr reviewed-by:$LOGIN -author:$LOGIN -author:alice-bot updated:$A..$B` — candidates only, see below; the issue agent's PRs go through "Work delegated to the issue agent" |
 
 A PR reported "(en curso)" will reappear as merged in the next period's report — that is intentional (progress → done), not double-counting. PRs merged after the window report only in the period they merge.
 
@@ -46,6 +46,20 @@ GitHub search has no review-date qualifier, so `updated:` over-matches (a PR tou
 gh api --paginate "repos/<org>/<repo>/pulls/$N/reviews" \
   --jq "[.[] | select(.user.login==\"$LOGIN\") | .submitted_at]"
 ```
+
+## Work delegated to the issue agent
+
+This section applies where the team runs an unattended issue agent such as [Alice](https://github.com/alexandrosandre/alice-issue-agent) (`alice-bot` here; put your agent's login). Alice turns an issue a person assigns her into a PR, and the developer who reviews it is accountable for what it ships, so an Alice PR the runner reviewed is the runner's own work, reported like a PR they authored, not as reviewing. Assigning her an issue someone else wrote does not make that issue the runner's: it counts only toward the "Vía Alice" line, and reaches a bullet only through the runner's review of her PR (or the runner's comments, under the usual rules). Two facets:
+
+- **Her PRs the runner reviewed.** `is:pr author:alice-bot reviewed-by:$LOGIN updated:$A..$B`, confirmed by review date as in "Reviewed-PR confirmation" above. The PR's issue joins its bullet.
+- **Issues the runner assigned her.** Candidates: `is:issue assignee:alice-bot updated:$A..$B`. Keep those whose `assigned` event to `alice-bot` names the runner as `assigner` inside the window. Read `.assigner`, not `.actor`: on `assigned` events the REST API reports the assignee as `actor`.
+
+  ```bash
+  gh api --paginate "repos/<org>/<repo>/issues/$N/events" --jq "[.[] | select(.event==\"assigned\"
+    and .assignee.login==\"alice-bot\" and .assigner.login==\"$LOGIN\") | .created_at]"
+  ```
+
+The "Closed issue ≠ done" check still applies: her issue may close with findings, not a fix. Keep the counts (issues assigned, PRs reviewed, PRs merged) for the "Vía Alice" line.
 
 ## Assignee-closed issue confirmation
 

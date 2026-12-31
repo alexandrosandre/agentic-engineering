@@ -3,11 +3,11 @@
 
 Run by `.github/workflows/issues-in-progress.yml` on a pull request's opening and edits. The
 issues are the ones a line of its description declares ("Fixes #N", "Part of #N"; the parser in
-`rest.py`, which ships in tools/github-rest/ and is installed next to this script). An issue moves
-only from a status before work starts: one already In progress or Done, or closed, stays where it
-is. GitHub's workflow token cannot edit an organization's boards, so GH_TOKEN is a token with
-organization Projects read and write, and the repository's Issues and Pull requests read. A number
-that resolves to nothing is reported, and the others still move.
+`rest.py`, which ships with its utils.py in tools/github-rest/; both are installed next to this
+script). An issue moves only from a status before work starts: one already In progress or Done, or
+closed, stays where it is. GitHub's workflow token cannot edit an organization's boards, so
+GH_TOKEN is a token with organization Projects read and write, and the repository's Issues and
+Pull requests read. A number that resolves to nothing is reported, and the others still move.
 
 Usage: python3 github/issues_in_progress.py <event.json>   (GITHUB_EVENT_PATH)
 """

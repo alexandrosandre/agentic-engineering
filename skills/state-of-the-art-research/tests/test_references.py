@@ -94,6 +94,29 @@ class RenderTest(unittest.TestCase):  # pylint: disable=too-many-public-methods
         report = self.render('[@post]', [paper('post', ['Rafe Lindqvist'], title)])
         self.assertIn("*What I learned and I've kept*", report)
 
+    def test_surname_of_two_words_given_as_last_comma_first(self):
+        """A "Last, First" name keeps its two-word surname in the citation and the list."""
+        team = ['Marlow Vance, Idris', 'Tomas Wrenić', 'Petra Oldević']
+        report = self.render('[@tele]', [paper('tele', team)])
+        self.assertIn('[Marlow Vance et al., 2026]', report)
+        self.assertIn('Marlow Vance, I., Wrenić, T., & Oldević, P. (2026', report)
+
+    def test_reference_keep_case_applies_to_its_own_title_only(self):
+        """A reference's own keep_case keeps a product name's capitals in that title alone."""
+        report = self.render('[@docs; @paper]', [
+            paper('docs', 'Anthropic', 'Managed Agents Documentation', keep_case=['Managed',
+                                                                               'Agents']),
+            paper('paper', ['Jane Smith'], 'Self-Improving LLM Agents')])
+        self.assertIn('*Managed Agents documentation*', report)
+        self.assertIn('*Self-improving LLM agents*', report)
+
+    def test_reference_keep_case_that_could_never_match_stops_the_render(self):
+        """A keep_case given as a phrase or a bare string, which matches no title word, fails."""
+        for keep_case in (['Managed Agents'], 'Managed'):
+            with self.subTest(keep_case=keep_case), self.assertRaises(SystemExit):
+                self.render('[@docs]', [paper('docs', 'Anthropic', 'Managed Agents Documentation',
+                                              keep_case=keep_case)])
+
     def test_title_ending_in_a_question_mark_gets_no_extra_period(self):
         """A title that ends in "?" or "!" is not followed by an added period."""
         entry = paper('post', ['Tess Okonkwo'], 'Are Toy Datasets Worth It?')

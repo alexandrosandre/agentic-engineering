@@ -7,7 +7,7 @@
 - **Want, not method.** The build starts from what the user is after and what done looks like; a prescribed method is parked as one option to evaluate.
 - **One question round, then stop asking.** "You decide", "not sure" and "too early" are complete answers, and each becomes an agent-owned decision.
 - **Two decision ledgers kept apart** — product (what a user or the business gets) and technical (architecture, infrastructure, mechanism) — so a product call is not rubber-stamped along with a technical one; plus a learning ledger for what experiments settled. Each decision is written to be ratified cold, with its reversibility.
-- **The draft keeps the bots off.** No `/autoreview`, no ready-for-review, no merge, no mentions, no design doc (a design doc would record decisions the user never made).
+- **The draft keeps the bots off.** The review and merge skills run only when the user, after trying the work, asks to take it further. No mentions, and no design doc (a design doc would record decisions the user never made).
 - **Ratification at the end.** The last act offers to walk one ledger, one decision per question; choosing another option switches the implementation, re-exercises it and reruns the local review.
 - **Nothing is written where it should not be.** Paths that write to shared stores are exercised through tests or dry runs, or ledgered as untried.
 

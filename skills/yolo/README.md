@@ -6,4 +6,4 @@
 
 **How it fits.** The merging shortcut with zero review; `/lgtm` is the reviewed one. See the [skills catalog](../README.md#the-delivery-pipeline).
 
-**Wire up.** `gh` with merge rights. It merges without waiting only where the repository has no required status checks; with required checks, GitHub refuses and the skill reports it rather than using admin overrides.
+**Wire up.** [`tools/github-rest/`](../../tools/github-rest/) with a GitHub login that may merge; the merge is pinned to the commit the author has, so a push from anyone else stops it. It merges without waiting only where the repository has no required status checks; with required checks, GitHub refuses and the skill reports it rather than using admin overrides.

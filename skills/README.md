@@ -14,7 +14,7 @@ From finished code to a merged PR. The `ship-it*` shortcuts never merge; `/lgtm`
 | [`ship-it-lite`](ship-it-lite/README.md) | The same without the session-transcript review, for low-risk changes. |
 | [`lgtm`](lgtm/README.md) | The author's approval as a command: from wherever the branch is to a conditional self-merge that goes stale if the change grows. |
 | [`yolo`](yolo/README.md) | Commit, PR, squash-merge. No review, no CI wait. |
-| [`create-pr`](create-pr/README.md) | Opens or refreshes a draft PR with a "to judge" line and fixed sections. |
+| [`create-pr`](create-pr/README.md) | Opens or refreshes a draft PR whose description a teammate can decide from and a code reviewer can check. |
 | [`autoreview`](autoreview/README.md) | Babysits the PR: CI, base merges, and every review item triaged into fix, skip or leave open. |
 | [`contextual-review`](contextual-review/README.md) | Reviews the diff against the session transcripts for intent fidelity and design drift. |
 | [`simplify`](simplify/README.md) | Fresh-eyes, behavior-preserving cleanup of the branch's own changes. |

@@ -16,33 +16,69 @@ If there are pending changes (not committed), commit them before proceeding.
 
 1. Fetch and merge origin/master so the branch is current and mergeable:
    ```bash
-   git fetch origin master
-   git merge origin/master --no-edit
+   git fetch --no-tags origin +refs/heads/master:refs/remotes/origin/master
+   git merge refs/remotes/origin/master --no-edit
    ```
    If the merge introduces conflicts, stop and tell the user.
 
 2. Detect the GitHub issue number from the branch name or chat history if applicable.
 
-3. Write the PR title and a brief functional-level description, then create the PR — or, if the branch already has an open PR, update it in place. Detect which:
+3. Write the PR title and the description, then create the PR — or, if the branch already has an open PR, update it in place. Detect which (where a cloud sandbox refuses `gh pr`, `tools/github-rest/rest.py` has the same steps: `pr-for-branch`, `pr-view`, `pr-create` and `pr-edit`):
    ```bash
    BRANCH=$(git branch --show-current)
    EXISTING_PR=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
    ```
    It prints only an open PR's number, never a closed or merged one's.
    - Do not assume the reader of a PR description, PR comment, or issue comment shares the context of the chat session. Lead with what was proven or decided, keep only the details useful to a reviewer coming in cold, and strip session-internal debugging ephemera.
-   - Open the description with one sentence naming the intent a reviewer should judge — `To judge: whether this is the right contract, not whether the wording is good`. Whom to notify, if anyone, is the author's decision: they add the `@handle`s themselves; never address the description to anyone or suggest whom to involve. A person reviews the intent; the review bots read the code on every PR either way, so the line asks for no particular kind of review.
-   - Structure the body as `##` sections, in this order: **What**, **Why**, **Risk**, **Decisions to check**, **Out of scope**. Open **What** with one sentence naming the whole change before any file-level detail, then the other changes the fix pulled in. When the PR works an issue, **Why** states the problem as reported and what checking that report against the code and data found. **Risk** exists only when a risk review produced one (the unattended issue agent's pipeline does); copy it in unedited and write **How to revert** under it: whether reverting the squash commit undoes everything, and what stays behind otherwise (written data, a sent email, a released SDK) and how to clean it up. **Decisions to check** are the judgment calls the diff cannot show — a variable left unreverted, a scope boundary drawn, an alternative rejected. Skip a section only when it is genuinely empty. Those sections organize the brief functional-level description; they do not license a long one — each stays at the level of behavior, not a line-by-line walk through the diff.
+   - The description has two readers. A teammate who did not write the change, may not have filed the issue, and does not read code decides whether the team still wants it, whether its risks are acceptable, and what has to happen after merging. The AI code reviewers judge correctness and need the implementation, the files and the evidence. Write for both, in that order, so the teammate never digs through the reviewers' material. Before publishing, reread the opening as that teammate: every label answered, no two lines contradicting each other, no term they would have to look up.
+   - Write every section from the facts at the head commit every time, never by patching an earlier version's sentences: a fact from an earlier commit is re-checked or stated as of the commit it ran on. When updating a PR, its earlier decisions and How's design choices, rejected approaches included, still hold unless the new diff changes them: carry them over and revise what it changed, since a new session may have no other record of them. So do the ticks a person made in the Before merge, After merge and Not checked lists, on each item whose text is unchanged, so the next reader still sees what was done. Refer to people as they/them. Never address the description to anyone or suggest whom to involve: whom to notify is the author's call, and they add the `@handle`s themselves.
+   - **Opening** (visible, in words a product person knows: no file, function, setting, environment variable, internal term, process detail or design-doc id; teammates know previews, releases and the product's own vocabulary). After the issue references and header lines below, four GitHub alert boxes in this order, since a reader often stops at the first screen, then three checklists; the boxes other than Your decisions stay within about 200 words together, each piece said once, in the place a reader looks for it. When something must happen before the merge, a **Before merge** checklist goes right under the header lines instead, above the boxes, so a reader who stops early still sees it. The lists are GitHub task lists, never emoji, so a person can tick an item on the PR page once it is done:
+     ```markdown
+     > [!NOTE]
+     > **What changes.** One or two sentences: what is different after merging and for whom, as they would notice it; say plainly when nothing changes for customers.
+     >
+     > **How it works.** One or two sentences on the approach, at the level of parts a teammate knows (which service or step changes and what it now does).
+
+     > [!TIP]
+     > **Why.** The problem in one sentence, as people experienced it, without the issue's evidence (the issue holds the problem, the PR the solution); what the change gains, with a number when you have one; then, only when checking found something the issue does not say (the real cause, a wider scope, a part of its proposal rejected and why), that finding.
+
+     > [!IMPORTANT]
+     > **Your decisions**
+     > 1. **<The decision, in a few words>**
+     >    - <option>: what it changes for the people affected *(recommended: why; this PR)*
+     >      <one sentence of the evidence behind the recommendation, when there is some>
+     >    - <option>: what it changes
+
+     > [!WARNING]
+     > **Side effects**
+     > - <most serious first>
+
+     **After merge**
+     - [ ] <a step someone takes after merging>
+
+     **Checked**
+     - [x] <what was verified for real, and where>
+
+     **Not checked**
+     - [ ] <what was not verified>
+     ```
+     - **Your decisions** holds every decision only a person can make (whether the change is wanted, a trade-off between product outcomes, a risk to accept), and up to three choices made without them that change what users or teammates get, numbered, with one bullet per option, the recommended one marked and the one this PR builds marked *(this PR)*; "Nothing beyond approving." when there is none. Further choices made without them go in How's design choices, and so does a decision a person already made (the user in the session, or a reviewer), stated as decided, never offered again as a choice. An implementation choice goes in How's design choices, where the code reviewers read it; a code check you could run (does this line throw) is settled, fixed, or stated as not checked, never asked.
+     - **Side effects**: what else changes, what could break, what cannot be undone, who else is affected, and what ships with the change (a release carrying other unreleased changes, a deploy, alarms); "None." when there are none. How the review went (findings left open, bots' opinions) is not a side effect.
+     - **Before merge** names the steps a person performs before merging, without which the merge breaks something: a schema migration, which runs before the merge (`AGENTS.md`, Migrations & Compatibility), the order to merge in when another open PR changes the same files; it is left out when there is none. A risk that only needs accepting is a side effect, and review findings left open are for the author and the code reviewers, in the collapsed block, unless one changes what users or teammates get, which makes it a decision. **After merge** names every step someone must take after merging: deploy steps, a check after the release, an issue to file for a part left open; "Nothing." only when there is truly none.
+   - Steps a person runs keep their own visible sections after it: the schema migration and `Deploy steps` (below), then `## How to revert` only when reverting the squash commit is not enough: the steps a revert also takes (republishing a CDN copy, cleaning up written data) and the values users saved through the change that it leaves in place, so whoever reverts in a hurry finds them without opening the reviewers' block; with no such section, a plain revert restores everything. What no revert can undo (a sent email, a released client library) is said once, under Side effects. Screenshots of the change keep their own visible section too, since reviewers see them without clicking.
+   - Everything else goes in one collapsed block, `<details><summary>For code reviewers: implementation, verification and risk</summary>` … `</details>`, with a blank line after the summary and before the closing tag so its Markdown renders: `## How` (the implementation by file and role, invariants it relies on, generated or released artifacts, then under `**Design choices**` the choices and rejected alternatives with why), `## Verification` (each check with command, environment, commit and result; what was not verified and why), the Risk section when there is one, and `## Out of scope` (problems already on master, with `path:line`). The opening summarizes and the block details, without repeating each other's sentences.
+   - **Risk** exists only when a risk review produced one (the unattended issue agent's pipeline does, see [alice-issue-agent](https://github.com/alexandrosandre/alice-issue-agent)); copy it in unedited, never retyped, and when updating a PR whose body has one that this session did not produce, carry it over as it stands. The risk level then opens the header lines below, in bold, with what it means for the people affected in a few plain words.
    - The title names this PR's contribution relative to `origin/master`.
    - The PR title MUST start with project scope(s) in square brackets, followed by a space and description.
      - Format: `[api] <short description>` or `[api, web] <short description>` for multiple scopes.
      - Define one scope per top-level area of your repository (for example `api`, `web`, `backend`, `shared`, `devops`) and a regex that accepts exactly those, such as `^\[(api|web|backend|shared|devops)(, ?(api|web|backend|shared|devops))*\] .+$`.
    - Select the scope(s) based on where the changes are (use your best judgment; pick the dominant area or list multiple if significant changes span areas). Ensure the title matches the regex before creating the PR (adjust if needed).
-   - Issue references (`Fixes #N` / `Part of #N` per the Pull Requests & Issues rules in `AGENTS.md`) go at the top of the description, one line per issue, right after the opening sentence. Preview URLs, recordings and a live-questions link, when the run produced them, follow on their own lines so a reviewer finds them without reading further.
+   - Issue references (`Fixes #N` / `Part of #N` per the Pull Requests & Issues rules in `AGENTS.md`) go at the top of the description, one line per issue. The header lines follow them, each a paragraph of its own, so a reviewer finds them without opening the reviewers' block: `🧪 [Preview](<url>)` when there is one, `🎥 Recording: [<caption>](<url>)` for each recording, and a link for live questions when the session has one.
    - Use only the changes made in this branch, ignoring changes from merges from master. You should talk about the PR diff.
    - **Database schema changes**: if a table or materialized view definition changed and existing tables need a manual migration, include a section in the PR body with the exact statements needed to migrate them.
    - **Infrastructure changes**: ask for a manual infra run only for a deployment that nothing else reaches, naming that deployment; the reader runs every step listed, so a step the pipeline already takes costs them a needless deploy. For a hand-deployed stack, list the exact ready-to-run command for each stack and environment the change targets, written after reading the script that owns it: some are unfit to rerun as they stand, so a script name alone is not a step.
    - **Deploy steps**: if the PR requires a specific deploy order (infra before code, migrations before deploy, two services in step), add a "Deploy steps" section to the PR body listing the ordered steps.
-   - When updating an existing PR, first fetch its current body (`gh pr view "$EXISTING_PR" --json body`), then regenerate the title, the functional summary, and any diff-derived migration / infrastructure / `Deploy steps` sections from the current diff (so a changed diff never leaves stale migration or deploy text behind). Carry over only the free-form human-written prose from that fetched body that is not one of those generated sections.
+   - When updating an existing PR, first fetch its current body (`gh pr view "$EXISTING_PR" --json body`), then regenerate the title and every section from the current diff, the diff-derived migration / infrastructure / `Deploy steps` ones included, so a changed diff never leaves stale migration or deploy text behind. Carry over a person's own prose that is none of those sections, and what the bullets above name: the earlier decisions and design choices, a person's ticks on list items whose text is unchanged, and the Risk and screenshots sections with their header lines.
    - Write the title to `<git-dir>/pr-title.txt` and the description to `<git-dir>/pr-body.md` (`git rev-parse --absolute-git-dir`) — with the file-writing tool or a quoted (`<<'EOF'`) heredoc, both keep backticks and quotes literal. Never inline generated text into a shell string: double quotes expand backticks and `$(...)`, and single quotes break on the first apostrophe. A session sandboxed to a worktree that cannot write the shared git directory writes both files to its scratchpad directory instead and sets `PR_FILE_DIR` below to that directory.
    ```bash
    PR_FILE_DIR="$(git rev-parse --absolute-git-dir)"   # pr-title.txt and pr-body.md written above

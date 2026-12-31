@@ -24,9 +24,11 @@ refs.json:
 An arXiv entry needs only its id (a version suffix such as v2 is dropped); title, authors and
 posting date come from the arXiv API and are cached in `<refs>.cache.json`. Any field given in
 refs.json wins over the fetched one, which is how to fix a name the API spells oddly. Other entries
-give `authors` (an organization string or a list of "First Last" names), `date` (YYYY-MM-DD, YYYY,
-or "n.d."), `title`, `url` and optionally `site` or `venue`. A reference whose URL any notes file's
-reading tally lists under Read in full gets ✓, so the marks always match the tally.
+give `authors` (an organization string or a list of "First Last" names, written "Last, First" when
+the surname has more than one word), `date` (YYYY-MM-DD, YYYY, or "n.d."), `title`, `url` and
+optionally `site` or `venue`. Any entry may add its own `keep_case` for words only its title must
+keep, such as a product name made of common words (["Managed", "Agents"]). A reference whose URL any
+notes file's reading tally lists under Read in full gets ✓, so the marks always match the tally.
 """
 import json
 import re
@@ -76,14 +78,20 @@ def fetch_arxiv(ids, cache_path):
 
 
 def split_name(name):
-    """'Jean-Pierre van der Berg' -> ('van der Berg', 'J.-P.')."""
-    tokens = name.split()
-    surname_start = len(tokens) - 1
-    while surname_start > 1 and tokens[surname_start - 1].lower() in SURNAME_PARTICLES:
-        surname_start -= 1
+    """'Jean-Pierre van der Berg' -> ('van der Berg', 'J.-P.'); 'Marlow Vance, Idris' ->
+    ('Marlow Vance', 'I.')."""
+    if ',' in name:
+        surname, given = (part.strip() for part in name.split(',', 1))
+        given_names = given.split()
+    else:
+        tokens = name.split()
+        surname_start = len(tokens) - 1
+        while surname_start > 1 and tokens[surname_start - 1].lower() in SURNAME_PARTICLES:
+            surname_start -= 1
+        surname, given_names = ' '.join(tokens[surname_start:]), tokens[:surname_start]
     initials = ' '.join('-'.join(part[0] + '.' for part in token.split('-') if part)
-                        for token in tokens[:surname_start])
-    return ' '.join(tokens[surname_start:]), initials
+                        for token in given_names)
+    return surname, initials
 
 
 def first_surname(ref):
@@ -182,7 +190,7 @@ def reference_entry(ref, keep_case, retrieved, read):
     # A preprint is dated by its year alone (APA 10.8); a web page keeps its month and day.
     if date != 'n.d.' and len(date) > 4 and 'arxiv' not in ref:
         when += ', ' + long_date(date).rsplit(',', 1)[0]
-    title = sentence_case(ref['title'], keep_case)
+    title = sentence_case(ref['title'], keep_case | set(ref.get('keep_case', ())))
     # APA: a title ending in its own question or exclamation mark takes no added period.
     closing = '' if title.endswith(('?', '!')) else '.'
     parts = [f'{reference_authors(ref["authors"])} ({when}).',
@@ -202,6 +210,11 @@ def load_references(refs_path):
     for ref in config['references']:
         if ref['key'] in refs:
             sys.exit('duplicate key: ' + ref['key'])
+        # sentence_case compares single words, so a phrase or a bare string would match nothing.
+        keep_case = ref.get('keep_case', [])
+        if not isinstance(keep_case, list) or any(len(word.split()) != 1 for word in keep_case):
+            sys.exit(f'{ref["key"]}: keep_case must list single words, '
+                     'such as ["Managed", "Agents"]')
         if 'arxiv' in ref:
             # The API returns unversioned ids, so the cache is keyed on them.
             ref['arxiv'] = re.sub(r'v\d+$', '', ref['arxiv'])

@@ -63,10 +63,10 @@ Without transcripts, present the message and stop; the PR bots can still review 
 ## Phase 2: Determine Diff Scope
 
 1. If the user provided an explicit scope (paths, patterns, or a natural-language area after `/contextual-review`), use that scope.
-2. Otherwise, refresh `origin/master`, then collect changed files from both sources and deduplicate:
-   - Base ref: `git fetch --quiet origin master`
+2. Otherwise, refresh `refs/remotes/origin/master`, then collect changed files from both sources and deduplicate:
+   - Base ref: `git fetch --quiet --no-tags origin +refs/heads/master:refs/remotes/origin/master`
    - Uncommitted (staged + unstaged): `git diff --name-only HEAD`
-   - Committed on branch: `git diff --name-only origin/master...HEAD` (triple-dot matches GitHub PR diff semantics from the merge-base).
+   - Committed on branch: `git diff --name-only refs/remotes/origin/master...HEAD` (triple-dot matches GitHub PR diff semantics from the merge-base).
 3. Skip lockfiles, build output and vendored code, and `experiments/`.
 4. If the scope resolves to zero files, report and stop.
 
@@ -96,7 +96,7 @@ Reviewer prompt (copy verbatim into the subagent task; this is the contract):
 > 2. **Test-coverage of discussed edges** — were edge cases mentioned in the transcripts actually tested?
 > 3. **Design-doc drift** — if `docs/design/` has a doc for this area, does the code contradict it?
 >
-> **Do NOT flag any of the following topics** — other reviewers (static checkers, post-PR bots, `/simplify`, `/design-review`) cover them:
+> **Leave the following topics out** — other reviewers (static checkers, post-PR bots, `/simplify`, `/design-review`) cover them:
 >
 > - Style, formatting, naming conventions, import order
 > - Lint findings (line length, unused imports, broad `except`, missing type hints, etc.)
@@ -117,7 +117,7 @@ Reviewer prompt (copy verbatim into the subagent task; this is the contract):
 > - **Important** — should fix before PR (real-consequence design issue, missing regression test, unvalidated SQL, missing monitoring the rules require)
 > - **Nit** — optional (small intent drift, minor design preference)
 >
-> Return findings as a structured list: `severity`, `category` (`bug` / `intent` / `design`), `file:line`, `what`, `why_it_matters` (cite transcript evidence verbatim where the finding turns on session context; cite the rule file/line where the finding turns on a codified rule), `suggested_direction`. Do **NOT** edit files.
+> Return findings as a structured list: `severity`, `category` (`bug` / `intent` / `design`), `file:line`, `what`, `why_it_matters` (cite transcript evidence verbatim where the finding turns on session context; cite the rule file/line where the finding turns on a codified rule), `suggested_direction`. Edit no files.
 
 ## Phase 4: Present and Gate
 

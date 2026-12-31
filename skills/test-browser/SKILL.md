@@ -29,7 +29,7 @@ The command runs in the background. Read its output to find the line that prints
 Pick one based on current context:
 
 - **PR number given:** `gh pr view <N> --json files -q '.files[].path'`
-- **Current branch:** `git diff --name-only origin/master...HEAD`
+- **Current branch:** `git fetch --no-tags origin +refs/heads/master:refs/remotes/origin/master && git diff --name-only refs/remotes/origin/master...HEAD`
 - **User specifies routes:** use those directly.
 
 Filter to files under the web app's source folder. If no web app files changed and the user explicitly asked for browser testing, test the default routes (sign-in, the account list, the test account's home). If no files changed and this is a proactive check, tell the user there are no frontend changes and stop.

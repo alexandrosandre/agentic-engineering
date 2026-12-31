@@ -4,7 +4,7 @@ The CI gate for the agent tooling itself: the scripts in [`tools/`](../../tools/
 
 | | |
 | --- | --- |
-| Trigger | `pull_request` to `master`, only when the tooling, its tests or its dependencies change |
+| Trigger | `pull_request` to `master`, only when the tooling, its tests, the files they read or its dependencies change |
 | Permissions | `contents: read` |
 | Source | [`workflow.yml`](workflow.yml) |
 
@@ -15,7 +15,7 @@ Agent tooling is code that runs unattended, often with credentials, and is mostl
 ## Design choices
 
 - **One job for every suite.** Setting up a job (checkout, Python, dependencies) costs about ten times the tests themselves, so splitting per tool would buy parallelism nobody needs at the price of minutes everybody waits.
-- **Path-filtered and sparse.** It runs only on PRs that touch the tested code, its tests, or the lockfile, and checks out only those folders, so it finishes in well under its five-minute timeout.
+- **Path-filtered and sparse.** It runs only on PRs that touch the tested code, its tests, the files those tests read (the sheriff's workflow and skill, the research skill) or the lockfile, and checks out only those folders, so it finishes in well under its five-minute timeout.
 - **PRs only.** A push to `master` would re-test code its PR already tested.
 - **Pinned actions.** Third-party actions are pinned to a commit, like every workflow here.
 

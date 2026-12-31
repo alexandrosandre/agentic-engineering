@@ -9,6 +9,7 @@
 - **Merge the base only when it pays.** At start (so checks test the PR against current base), on a conflict, or once for a failure the newer base may have fixed. A merge-only push minutes later would restart every bot to re-test little.
 - **Corroboration counts.** Two bots flagging the same line are verified against the code before any "false positive" dismissal.
 - **Loop safety.** Caps on wait time, base merges, repeated CI failures, and — on the unattended agent's PRs — five fix rounds, after which the PR is handed over with the open findings listed.
+- **One command waits.** A loop written for the occasion breaks on quoting or ends early, so the skill waits with `wait-checks`, whose exit code says what to do next. It also tells green from "CI never started".
 - **Resolve only what is settled.** Replying does not justify resolving; questions and disagreements stay open for the author to close.
 
 [`references/HEURISTICS.md`](references/HEURISTICS.md) holds the CI classification (branch-related vs flaky/infra vs stale base), the per-author bar and the scope check.
@@ -17,7 +18,7 @@
 
 **Wire up.**
 
-- `gh` authenticated. Where a cloud sandbox blocks GitHub's GraphQL API, route the PR calls through a small REST helper; the steps stay the same.
-- Fill in the **Review Bot Checks** section with the exact check and workflow names of your review bots, split into security and non-security reviewers.
+- `gh` authenticated. Where a cloud sandbox blocks GitHub's GraphQL API, route the other PR calls through the same helper; the steps stay the same.
+- `tools/github-rest/rest.py`, for the wait and for reading comments without their hidden text. Name your review bots' checks and workflows in its `REVIEW_BOT_CHECKS` and `REVIEW_BOT_RUNS` (as published they name [Bob](https://github.com/alexandrosandre/bob-review-agent)), a workflow every PR triggers in `CI_WITNESS_WORKFLOW`, and your preview workflow and its deploy job in `PREVIEW_WORKFLOW` and `PREVIEW_DEPLOY_JOB` (with only the first set, a slow preview holds the wait like CI).
 - If your agent host runs its own PR auto-fix monitor, map the Startup's pause/restore paragraph to its switch.
 - Set the unattended agent's login (`alice-bot`) for the round cap, or drop that section.

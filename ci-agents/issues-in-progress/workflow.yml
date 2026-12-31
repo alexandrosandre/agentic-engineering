@@ -1,5 +1,5 @@
-# Install as .github/workflows/issues-in-progress.yml, with issues_in_progress.py and
-# tools/github-rest/rest.py both in github/.
+# Install as .github/workflows/issues-in-progress.yml, with issues_in_progress.py and the rest.py
+# and utils.py of tools/github-rest/ all in github/.
 name: Move issues with a PR to In progress
 
 # Moves the issues a pull request's description declares ("Fixes #N", "Part of #N") to In progress
