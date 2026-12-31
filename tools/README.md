@@ -16,7 +16,7 @@ The skills live in [`skills/`](../skills/); the [CI sheriff's detector](../ci-ag
 
 ## Conventions
 
-- **Python standard library first.** Only the web reader has third-party dependencies (`lxml`, `pypdf`); everything else runs on a bare Python 3.
+- **Python standard library first.** Only the web reader has third-party dependencies (`lxml`, `pypdf`); everything else runs on a bare Python 3.12 or later.
 - **Tested where it is not glue.** Every Python tool has a `tests/` folder, run together by [agents-tests](../ci-agents/agents-tests/) on PRs that touch them. Fixtures are synthetic.
 - **Read-only by default.** Tools that an agent calls while reading untrusted content (pages, transcripts, CI logs) read and print; the ones that write (`github-rest`, `editor-hooks`) do only the one thing their caller asked.
 - **Placeholders are named.** Where a tool called an internal service or an agent other than Claude Code, it calls a clearly named stub or constant (`read_only_cloud_env` in rule-bench, the IDE agent's block with `IDE_AGENT_HOME` in transcripts) with a `TODO` saying what to wire.
