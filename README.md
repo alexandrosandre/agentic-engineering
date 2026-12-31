@@ -46,7 +46,7 @@ Install pieces of https://github.com/alexandrosandre/agentic-engineering into th
 
 The unattended issue agent, Alice, which turns an assigned GitHub issue into a tested, risk-assessed PR on her own, lives in its own repository: [alice-issue-agent](https://github.com/alexandrosandre/alice-issue-agent). It runs the delivery pipeline skills from this repository with extra steps of its own.
 
-The pull-request review agent, Bob, lives in his own repository too: [bob-review-agent](https://github.com/alexandrosandre/bob-review-agent). He reviews each push of a PR for defects and security, remembers the PR from one push to the next, and leaves each finding as a comment on its line. He can be the review bot that `/autoreview` waits for.
+The pull-request review agent, Bob, lives in a repository of its own too: [bob-review-agent](https://github.com/alexandrosandre/bob-review-agent). When a coding agent, such as Alice, marks its PR ready, Bob reviews it for defects and security, then reviews each later push with the first review still in mind, and leaves each finding as a comment on its line. Bob is independent of Alice and of the skills here: any agent's PR, or a person's, gets the same review, and Bob can be the review bot that `/autoreview` waits for.
 
 ## Adopting it
 
